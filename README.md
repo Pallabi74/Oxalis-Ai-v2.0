@@ -17,13 +17,31 @@
 ##  System Architecture & Workflow
 
 ```text
-   [ React Frontend ] 
-           │ (REST API + Polling)
-           ▼
-[ FastAPI Backend (Render / Docker) ]
-           ├── 1. Planner Agent  ──► Maps chronological milestones
-           ├── 2. Retriever Agent ──► Hybrid Search (Qdrant Vector DB + DuckDuckGo Web)
-           └── 3. Executor Agent  ──► Synthesizes final Markdown Blueprint & auto-indexes into Vector DB
++-------------------------------------------------------------------+
+|                        CLIENT TIER (Vercel)                       |
+|  React + Vite + Tailwind CSS SPA                                  |
+|  - Topic / Timeframe / Context Form                               |
+|  - POST /plan  --->  GET /plan/{job_id} (1.5s polling loop)       |
+|  - Live Stage Progress, Tail Logs, Markdown Renderer, .md Export  |
++---------------------------------+---------------------------------+
+                                  | HTTPS (REST + CORS)
+                                  v
++-------------------------------------------------------------------+
+|                     BACKEND API TIER (Render)                     |
+|  FastAPI + Uvicorn (Dockerized)                                   |
+|  - /health & /plan endpoints, Pydantic validation, CORS middleware|
+|  - Async Orchestrator: Planner -> Retriever -> Executor           |
++---------+------------------------+------------------------+-------+
+          |                        |                        |
+          | Read/Write Job State   | Vector Search /        | LLM & Web Calls
+          | & Logs (TTL)           | Auto-Index             |
+          v                        v                        v
++-------------------+    +-----------------------+    +-------------------+
+|   Upstash Redis   |    | Qdrant Cloud + ONNX   |    | External APIs     |
+|   (JobStore +     |    | Sentence-Transformers |    | - Groq / OpenAI-  |
+|   Memory Fallback)|    | (+ In-Memory Store)   |    |   compat LLM API  |
++-------------------+    +-----------------------+    | - DuckDuckGo Web  |
+                                                      +-------------------+
 
 ```
 
